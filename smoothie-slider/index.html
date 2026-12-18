@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pomar — Sabores</title>
+<title>Névoa — Perfumes</title>
 <style>
   :root { --bg:#f3d6de; --ink:#5a1230; --liquid:#b3194f; --accent:#e7476f; --ease:cubic-bezier(.65,0,.25,1); --dur:900ms; }
   * { box-sizing:border-box; margin:0; padding:0; }
-  html,body { height:100%; }
+  
   body { font-family: "Helvetica Neue", Arial, sans-serif; background:var(--bg); color:var(--ink);
-         transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease); overflow:hidden; }
+         transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease); overflow-x:hidden; }
   header { position:absolute; inset:0 0 auto; display:flex; justify-content:space-between; align-items:center;
            padding:clamp(16px,3vw,32px) clamp(20px,4vw,48px); z-index:10; font-weight:700; letter-spacing:.04em; }
   header nav { display:flex; gap:clamp(12px,2.5vw,32px); font-size:14px; }
@@ -44,6 +44,7 @@
   .bottle { position:absolute; left:50%; top:52%; transform:translate(-50%,-50%); height:min(64svh, 600px); z-index:4; pointer-events:none;
             filter: drop-shadow(0 30px 30px rgba(0,0,0,.18)); }
   .bottle .liquid { fill:var(--liquid); transition: fill var(--dur) var(--ease); }
+  .bottle { height:min(56svh, 520px); }
   .bottle .label-name { transition: opacity calc(var(--dur) / 2) ease; }
 
   .controls { position:absolute; right:clamp(20px,4vw,48px); bottom:clamp(20px,5vh,56px); z-index:8; display:flex; align-items:center; gap:12px; }
@@ -68,51 +69,80 @@
     .fruit-front.f3 { bottom:30%; }
   }
 
+  /* catálogo */
+  .catalog { padding:clamp(56px,8vw,112px) clamp(20px,4vw,48px); }
+  .catalog-head { display:flex; justify-content:space-between; align-items:end; gap:16px; margin-bottom:clamp(24px,4vw,48px); }
+  .catalog h2 { font-size:clamp(28px,4vw,48px); letter-spacing:-.03em; line-height:1; }
+  .catalog-head p { max-width:320px; font-size:14px; line-height:1.5; opacity:.8; }
+  .grid { list-style:none; display:grid; grid-template-columns:repeat(6, 1fr); gap:clamp(12px,1.6vw,24px); }
+  .card { background:rgba(255,255,255,.55); border-radius:20px; padding:16px; display:flex; flex-direction:column; gap:6px;
+          transition: transform .3s var(--ease), background-color .3s; }
+  .card:hover { transform:translateY(-4px); background:rgba(255,255,255,.8); }
+  .card svg { width:100%; height:auto; aspect-ratio:1; border-radius:14px; margin-bottom:8px; }
+  .card .fam { font-size:12px; text-transform:uppercase; letter-spacing:.08em; opacity:.7; }
+  .card h3 { font-size:17px; }
+  .card .row { display:flex; justify-content:space-between; align-items:center; margin-top:auto; padding-top:10px; font-weight:700; font-size:15px; }
+  .card button { min-height:40px; padding:0 14px; border-radius:99px; border:2px solid currentColor; background:transparent; color:inherit; font-weight:700; cursor:pointer; }
+  .card button:hover { background:var(--ink); color:var(--bg); }
+  footer { padding:28px clamp(20px,4vw,48px); border-top:1px solid currentColor; display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; font-size:13px; }
+  @media (max-width:1100px) { .grid { grid-template-columns:repeat(3, 1fr); } }
+  @media (max-width:640px) {
+    .grid { grid-template-columns:repeat(2, 1fr); }
+    .catalog-head { flex-direction:column; align-items:start; }
+    .card { padding:12px; }
+    .card .row { flex-direction:column; align-items:stretch; gap:8px; }
+  }
+
   /* reduced motion: no travel, crossfade only */
   @media (prefers-reduced-motion: reduce) {
     :root { --dur:400ms; }
     .word { transform: translate(-50%, -62%); }
     .fruit { transform: rotate(var(--r,0deg)); }
     .copy { transform:none; }
+    .card, .card:hover { transform:none; }
     .slide > * { transition: opacity var(--dur) linear; }
   }
 </style>
 </head>
 <body>
 <header>
-  <span>POMAR</span>
-  <nav aria-label="Principal"><a href="#">Sabores</a><a href="#">Origem</a><a href="#">Onde comprar</a></nav>
+  <span>NÉVOA</span>
+  <nav aria-label="Principal"><a href="#familias">Famílias</a><a href="#catalogo">Catálogo</a><a href="#contato">Contato</a></nav>
 </header>
 
 <main>
-<section class="carousel" id="carousel" tabindex="0" aria-roledescription="carrossel" aria-label="Sabores de smoothie — use as setas do teclado">
+<section class="carousel" id="familias" tabindex="0" aria-roledescription="carrossel" aria-label="Famílias olfativas — use as setas do teclado">
   <svg width="0" height="0" aria-hidden="true" style="position:absolute">
     <defs>
-      <symbol id="berry" viewBox="0 0 100 100">
-        <circle cx="50" cy="55" r="38" fill="#6b1a4a"/><circle cx="38" cy="42" r="9" fill="#fff" opacity=".25"/>
-        <path d="M50 17 l6 -12 M50 17 l-10 -8 M50 17 l12 -4" stroke="#2f6b2a" stroke-width="5" stroke-linecap="round"/>
+      <symbol id="rose" viewBox="0 0 100 100">
+        <circle cx="50" cy="50" r="40" fill="#e8577e"/><circle cx="50" cy="50" r="28" fill="#d63d68"/>
+        <path d="M50 30 C66 32 68 52 54 58 C42 62 36 50 44 44 C50 40 56 46 52 50" stroke="#a91f4a" stroke-width="5" fill="none" stroke-linecap="round"/>
       </symbol>
-      <symbol id="straw" viewBox="0 0 100 100">
-        <path d="M50 95 C15 70 12 35 30 25 C42 18 58 18 70 25 C88 35 85 70 50 95Z" fill="#e0234e"/>
-        <g fill="#ffd8a0"><circle cx="40" cy="45" r="2.5"/><circle cx="58" cy="42" r="2.5"/><circle cx="50" cy="60" r="2.5"/><circle cx="38" cy="65" r="2.5"/><circle cx="62" cy="64" r="2.5"/><circle cx="50" cy="78" r="2.5"/></g>
-        <path d="M30 25 L50 10 L70 25 L50 30Z" fill="#3c8a2e"/>
+      <symbol id="petal" viewBox="0 0 100 100">
+        <path d="M50 92 C18 70 14 30 50 8 C86 30 82 70 50 92Z" fill="#f59ab3"/><path d="M50 88 V20" stroke="#e8708f" stroke-width="3"/>
       </symbol>
-      <symbol id="mango" viewBox="0 0 100 100">
-        <path d="M30 20 C70 5 95 40 80 70 C68 92 30 95 20 70 C12 50 15 28 30 20Z" fill="#ffa41b"/>
-        <path d="M30 20 C45 15 60 22 64 30" stroke="#ff7a1a" stroke-width="6" fill="none" opacity=".6"/>
-        <path d="M40 15 C42 6 52 2 60 4 C56 12 48 16 40 15Z" fill="#4a9a35"/>
+      <symbol id="citrus" viewBox="0 0 100 100">
+        <circle cx="50" cy="50" r="44" fill="#f5a623"/><circle cx="50" cy="50" r="38" fill="#ffe08a"/>
+        <g stroke="#f5a623" stroke-width="3"><path d="M50 14 V86 M14 50 H86 M24 24 L76 76 M76 24 L24 76"/></g><circle cx="50" cy="50" r="6" fill="#fff6d5"/>
       </symbol>
-      <symbol id="mangoslice" viewBox="0 0 100 100">
-        <rect x="18" y="18" width="64" height="64" rx="16" fill="#ffc23d"/>
-        <path d="M34 18 v64 M50 18 v64 M66 18 v64 M18 34 h64 M18 50 h64 M18 66 h64" stroke="#f39b12" stroke-width="3"/>
+      <symbol id="wood" viewBox="0 0 100 100">
+        <g stroke-linecap="round" stroke-width="10"><path d="M18 82 L72 14" stroke="#8a5a34"/><path d="M34 90 L88 26" stroke="#a8713f"/></g>
+        <g stroke="#6b4325" stroke-width="2"><path d="M30 60 l8 2 M50 36 l8 2 M58 62 l8 2"/></g>
       </symbol>
-      <symbol id="kiwi" viewBox="0 0 100 100">
-        <circle cx="50" cy="50" r="44" fill="#7a5a2e"/><circle cx="50" cy="50" r="38" fill="#8cc63f"/>
-        <circle cx="50" cy="50" r="12" fill="#eaf5c8"/>
-        <g fill="#222"><circle cx="50" cy="30" r="2.5"/><circle cx="66" cy="38" r="2.5"/><circle cx="68" cy="56" r="2.5"/><circle cx="56" cy="69" r="2.5"/><circle cx="40" cy="69" r="2.5"/><circle cx="31" cy="55" r="2.5"/><circle cx="33" cy="38" r="2.5"/></g>
+      <symbol id="anise" viewBox="0 0 100 100">
+        <g fill="#7a3b1c"><g id="pod"><ellipse cx="50" cy="26" rx="9" ry="22"/></g>
+        <use href="#pod" transform="rotate(45 50 50)"/><use href="#pod" transform="rotate(90 50 50)"/><use href="#pod" transform="rotate(135 50 50)"/>
+        <use href="#pod" transform="rotate(180 50 50)"/><use href="#pod" transform="rotate(225 50 50)"/><use href="#pod" transform="rotate(270 50 50)"/><use href="#pod" transform="rotate(315 50 50)"/></g>
+        <circle cx="50" cy="50" r="7" fill="#c98a4a"/>
       </symbol>
       <symbol id="leaf" viewBox="0 0 100 100">
-        <path d="M10 90 C10 40 50 10 92 8 C90 50 60 90 10 90Z" fill="#3e9a3a"/><path d="M12 88 L85 15" stroke="#2c6f28" stroke-width="3"/>
+        <path d="M10 90 C10 40 50 10 92 8 C90 50 60 90 10 90Z" fill="#4f8a3f"/><path d="M12 88 L85 15" stroke="#36672b" stroke-width="3"/>
+      </symbol>
+      <symbol id="mini" viewBox="0 0 100 100">
+        <rect x="42" y="14" width="16" height="10" fill="#c9a24b"/><rect x="38" y="6" width="24" height="10" rx="3" fill="#2a2a2a"/>
+        <rect x="24" y="24" width="52" height="66" rx="10" fill="#fff" opacity=".6"/>
+        <rect x="27" y="40" width="46" height="47" rx="8" fill="currentColor"/>
+        <rect x="36" y="54" width="28" height="16" fill="#fff" opacity=".85"/><rect x="30" y="28" width="5" height="56" rx="2" fill="#fff" opacity=".5"/>
       </symbol>
     </defs>
   </svg>
@@ -120,48 +150,62 @@
   <div id="slides"></div>
 
   <!-- Fixed product anchor -->
-  <svg class="bottle" viewBox="0 0 160 400" aria-hidden="true">
-    <defs><clipPath id="body"><path d="M40 90 C40 70 55 66 55 50 L55 40 L105 40 L105 50 C105 66 120 70 120 90 L124 360 C124 380 112 392 92 392 L68 392 C48 392 36 380 36 360Z"/></clipPath></defs>
-    <rect x="52" y="6" width="56" height="38" rx="6" fill="#1d1d1d"/>
-    <rect x="52" y="12" width="56" height="3" fill="#444"/><rect x="52" y="20" width="56" height="3" fill="#444"/>
-    <g clip-path="url(#body)">
-      <rect x="0" y="0" width="160" height="400" fill="#ffffff" opacity=".55"/>
-      <rect class="liquid" x="0" y="78" width="160" height="330"/>
-      <rect x="40" y="170" width="80" height="120" fill="#fffaf2"/>
-      <rect x="46" y="60" width="10" height="320" fill="#fff" opacity=".35"/>
+  <svg class="bottle" viewBox="0 0 200 300" aria-hidden="true">
+    <defs><clipPath id="glass"><rect x="22" y="92" width="156" height="196" rx="26"/></clipPath></defs>
+    <rect x="80" y="70" width="40" height="26" fill="#c9a24b"/><rect x="80" y="76" width="40" height="3" fill="#a8842f"/>
+    <rect x="62" y="8" width="76" height="66" rx="8" fill="#1d1d1d"/><rect x="70" y="14" width="6" height="54" rx="3" fill="#fff" opacity=".18"/>
+    <g clip-path="url(#glass)">
+      <rect x="0" y="0" width="200" height="300" fill="#ffffff" opacity=".5"/>
+      <rect class="liquid" x="0" y="118" width="200" height="190"/>
+      <rect x="48" y="170" width="104" height="66" fill="#fffaf2"/>
+      <rect x="32" y="100" width="12" height="180" rx="6" fill="#fff" opacity=".4"/>
     </g>
-    <text x="80" y="200" text-anchor="middle" font-size="12" font-weight="800" fill="#1d1d1d" letter-spacing="2">POMAR</text>
-    <text class="label-name" id="labelName" x="80" y="240" text-anchor="middle" font-size="11" font-weight="900" letter-spacing=".5" fill="#1d1d1d">FRUTAS</text>
-    <text x="80" y="276" text-anchor="middle" font-size="8" fill="#555">330 ml · sem açúcar</text>
+    <rect x="22" y="92" width="156" height="196" rx="26" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="3"/>
+    <text x="100" y="192" text-anchor="middle" font-size="11" font-weight="800" fill="#1d1d1d" letter-spacing="3">NÉVOA</text>
+    <text class="label-name" id="labelName" x="100" y="212" text-anchor="middle" font-size="12" font-weight="900" letter-spacing="1" fill="#1d1d1d">FLORAL</text>
+    <text x="100" y="228" text-anchor="middle" font-size="7.5" fill="#555">eau de parfum · 100 ml</text>
   </svg>
 
   <div class="controls">
-    <button type="button" id="prev" aria-label="Sabor anterior">←</button>
+    <button type="button" id="prev" aria-label="Família anterior">←</button>
     <span class="count" aria-hidden="true"><span id="cur">01</span> / <span id="tot">04</span></span>
-    <button type="button" id="next" aria-label="Próximo sabor">→</button>
+    <button type="button" id="next" aria-label="Próxima família">→</button>
   </div>
-  <div class="dots" id="dots" role="group" aria-label="Escolher sabor"></div>
+  <div class="dots" id="dots" role="group" aria-label="Escolher família"></div>
   <p class="sr" id="live" aria-live="polite"></p>
+</section>
+
+<section class="catalog" id="catalogo" aria-labelledby="cat-title">
+  <div class="catalog-head">
+    <h2 id="cat-title">Catálogo</h2>
+    <p>Seis fragrâncias da casa, uma para cada momento. Frascos de 100 ml, eau de parfum.</p>
+  </div>
+  <ul class="grid" id="grid"></ul>
 </section>
 </main>
 
+<footer id="contato">
+  <span>© 2026 Névoa Perfumaria</span>
+  <span>Belém · PA · contato@exemplo.com</span>
+</footer>
+
 <script>
 const flavors = [
-  { name:"Berry",  label:"FRUTAS VERM.", bg:"#f3d6de", ink:"#4e0f2b", accent:"#e7476f", liquid:"#a3154a",
-    title:"Frutas vermelhas", text:"Amora, morango e um toque de hibisco. Doce na medida, ácido no fim.",
-    back:["berry","leaf"], front:["straw","berry"] },
-  { name:"Manga",  label:"MANGA & LIMA", bg:"#ffe7b8", ink:"#5c3200", accent:"#ffb02e", liquid:"#f28b0c",
-    title:"Manga com lima", text:"Manga madura batida com lima e gengibre. Tropical e refrescante.",
-    back:["mangoslice","leaf"], front:["mango","mangoslice"] },
-  { name:"Kiwi",   label:"KIWI VERDE", bg:"#dcefc4", ink:"#1f4212", accent:"#8cc63f", liquid:"#5e9f2a",
-    title:"Kiwi verde", text:"Kiwi, maçã verde e hortelã. Leve, cítrico e cheio de fibras.",
-    back:["kiwi","leaf"], front:["kiwi","leaf"] },
-  { name:"Açaí",   label:"AÇAÍ PARÁ", bg:"#ddd2ee", ink:"#2a1145", accent:"#8b5cc9", liquid:"#4b1f73",
-    title:"Açaí do Pará", text:"Açaí puro com banana e guaraná. Encorpado e cheio de energia.",
-    back:["berry","leaf"], front:["berry","straw"] },
+  { name:"Floral", label:"FLORAL", bg:"#f6dbe3", ink:"#4e0f2b", accent:"#ea6f93", liquid:"#f2a0b8",
+    title:"Floral", text:"Rosa, peônia e jasmim sobre um fundo de almíscar branco. Romântico e luminoso.",
+    back:["petal","leaf"], front:["rose","petal"] },
+  { name:"Cítrico", label:"CÍTRICO", bg:"#fff0c2", ink:"#5c3a00", accent:"#f5b62e", liquid:"#ffd25c",
+    title:"Cítrico", text:"Bergamota, laranja e limão-siciliano. Fresco, leve e ótimo para o calor.",
+    back:["citrus","leaf"], front:["citrus","leaf"] },
+  { name:"Madeira", label:"AMADEIRADO", bg:"#e9dccb", ink:"#3b2412", accent:"#b07a46", liquid:"#9a6434",
+    title:"Amadeirado", text:"Cedro, vetiver e sândalo. Seco, elegante e de longa duração na pele.",
+    back:["wood","leaf"], front:["wood","anise"] },
+  { name:"Âmbar", label:"ORIENTAL", bg:"#ead3c6", ink:"#3d140b", accent:"#c2552d", liquid:"#7a2a14",
+    title:"Oriental", text:"Âmbar, baunilha e anis-estrelado. Quente, envolvente e marcante à noite.",
+    back:["anise","petal"], front:["anise","wood"] },
 ];
 const n = flavors.length;
-const root = document.getElementById("carousel");
+const root = document.getElementById("familias");
 const wrap = document.getElementById("slides");
 const dots = document.getElementById("dots");
 const use = id => `<svg viewBox="0 0 100 100"><use href="#${id}"/></svg>`;
@@ -210,7 +254,7 @@ function render(dir = 0) {
   setTimeout(() => { lbl.textContent = f.label; lbl.style.opacity = 1; }, 200);
   [...dots.children].forEach((d, i) => d.setAttribute("aria-current", i === cur));
   document.getElementById("cur").textContent = String(cur+1).padStart(2,"0");
-  document.getElementById("live").textContent = `${f.title}, sabor ${cur+1} de ${n}`;
+  document.getElementById("live").textContent = `${f.title}, família ${cur+1} de ${n}`;
 }
 function go(i, dir) { if (dir === undefined) dir = Math.sign(offset(i, cur)) || 1; cur = (i + n) % n; render(dir); }
 const next = () => go(cur + 1, 1), prev = () => go(cur - 1, -1);
@@ -233,6 +277,22 @@ root.addEventListener("pointerup", e => {
   if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) dx < 0 ? next() : prev();
 });
 root.addEventListener("pointercancel", () => x0 = null);
+
+const catalog = [
+  { name:"Rosa Noturna",  fam:"Floral",     color:"#e8577e", price:"R$ 289" },
+  { name:"Jasmim Branco", fam:"Floral",     color:"#f2a0b8", price:"R$ 259" },
+  { name:"Bergamota Sol", fam:"Cítrico",    color:"#f5b62e", price:"R$ 219" },
+  { name:"Cedro & Vetiver", fam:"Amadeirado", color:"#9a6434", price:"R$ 319" },
+  { name:"Sândalo Seco",  fam:"Amadeirado", color:"#6b4325", price:"R$ 339" },
+  { name:"Âmbar & Baunilha", fam:"Oriental", color:"#7a2a14", price:"R$ 349" },
+];  // manter número par: 2 colunas no celular
+document.getElementById("grid").innerHTML = catalog.map(p => `
+  <li class="card">
+    <svg viewBox="0 0 100 100" style="color:${p.color};background:${p.color}22" aria-hidden="true"><use href="#mini"/></svg>
+    <span class="fam">${p.fam}</span>
+    <h3>${p.name}</h3>
+    <div class="row"><span>${p.price}</span><button type="button" aria-label="Adicionar ${p.name} à sacola">Adicionar</button></div>
+  </li>`).join("");
 
 render();
 </script>
