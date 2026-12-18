@@ -10,14 +10,16 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 function load() {
   const s = JSON.parse(localStorage.getItem(KEY) || 'null');
   if (s) return s;
-  return { loja: null, cart: [], pedidos: structuredClone(DATA.pedidos), garantias: [], nextNum: 1009 };
+  return { loja: null, cart: [], lojas: JSON.parse(JSON.stringify(DATA.lojas)), pedidos: JSON.parse(JSON.stringify(DATA.pedidos)), garantias: [], nextNum: 1009 };
 }
 let S = load();
+if (!S.lojas) S.lojas = JSON.parse(JSON.stringify(DATA.lojas)); // migra dados salvos da versão anterior
+
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2200); };
 
 const modelo = id => DATA.modelos.find(m => m.id === id);
-const loja = id => DATA.lojas.find(l => l.id === id);
+const loja = id => S.lojas.find(l => l.id === id) || { nome: '(loja removida)', cidade: '-', uf: '', cnpj: '', prazoDias: 10 };
 const cor = id => DATA.cores.find(c => c.id === id);
 const precoItem = i => (modelo(i.modelo).preco + cor(i.cor).extra + (i.pastilha ? DATA.pastilha.preco : 0)) * i.qtd;
 const totalPedido = p => p.itens.reduce((s, i) => s + precoItem(i), 0);
@@ -26,7 +28,7 @@ const badge = s => `<span class="badge b-${s.split(' ')[0]}">${s}</span>`;
 const previsao = (lojaId, base = hoje()) => { const d = new Date(base + 'T12:00'); d.setDate(d.getDate() + 10 + loja(lojaId).prazoDias); return d.toISOString().slice(0, 10); };
 
 const TABS_LOJA = [['catalogo', 'Catálogo'], ['carrinho', 'Carrinho'], ['pedidos', 'Meus pedidos'], ['financeiro', 'Financeiro'], ['garantia', 'Garantia']];
-const TABS_ADMIN = [['admin', 'Pedidos'], ['admin/resumo', 'Resumo']];
+const TABS_ADMIN = [['admin', 'Pedidos'], ['admin/novo', 'Novo pedido'], ['admin/lojas', 'Lojas'], ['admin/resumo', 'Resumo']];
 
 function route() {
   const r = location.hash.replace(/^#\/?/, '') || 'catalogo';
@@ -37,7 +39,7 @@ function route() {
   $('#logout').textContent = isAdmin ? 'Ir p/ loja' : 'Sair';
   const tabs = isAdmin ? TABS_ADMIN : TABS_LOJA;
   $('#tabs').innerHTML = tabs.map(([h, t]) => `<a href="#/${h}" class="${r === h ? 'on' : ''}">${t}${h === 'carrinho' && S.cart.length ? ` (${S.cart.length})` : ''}</a>`).join('');
-  const views = { catalogo: vCatalogo, carrinho: vCarrinho, pedidos: vPedidos, financeiro: vFinanceiro, garantia: vGarantia, admin: vAdmin, 'admin/resumo': vResumo };
+  const views = { catalogo: vCatalogo, carrinho: vCarrinho, pedidos: vPedidos, financeiro: vFinanceiro, garantia: vGarantia, admin: vAdmin, 'admin/resumo': vResumo, 'admin/lojas': vLojas, 'admin/novo': vNovoPedido };
   window.scrollTo(0, 0);
   if (r.startsWith('pagar/')) return vPagar(+r.split('/')[1]);
   (views[r] || vCatalogo)();
@@ -56,16 +58,17 @@ function renderLogin() {
     <div class="logo">≈</div><h1>Portal do Revendedor</h1>
     <p class="muted">Pedidos de piscinas direto da fábrica em Belém/PA.</p>
     <label>Loja (simulação — escolha uma)</label>
-    <select id="lg-loja">${DATA.lojas.map(l => `<option value="${l.id}">${l.nome} — ${l.cidade}/${l.uf}</option>`).join('')}</select>
+    <select id="lg-loja">${S.lojas.filter(l => l.ativa !== false).map(l => `<option value="${l.id}">${l.nome} — ${l.cidade}/${l.uf}</option>`).join('')}</select>
     <label>CNPJ</label><input id="lg-cnpj" readonly>
-    <label>Senha</label><input type="password" value="123456">
+    <label>Senha</label><input type="password" id="lg-senha" value="123456">
     <button id="lg-btn" style="width:100%;margin-top:1rem">Entrar</button>
     <p class="right"><a href="#/admin">Área da fábrica →</a></p>
     <span class="sim">Login apenas visual: não há autenticação real.</span></div>`;
   const sync = () => $('#lg-cnpj').value = loja($('#lg-loja').value).cnpj; sync();
   $('#lg-loja').onchange = sync;
   // AUTENTICAÇÃO REAL: POST /auth/login → token JWT/sessão no servidor.
-  $('#lg-btn').onclick = () => { S.loja = $('#lg-loja').value; save(); location.hash = '#/catalogo'; route(); };
+  $('#lg-btn').onclick = () => {
+    const l = loja($('#lg-loja').value); if (l.senha && $('#lg-senha').value !== l.senha) return toast('Senha incorreta'); S.loja = $('#lg-loja').value; save(); location.hash = '#/catalogo'; route(); };
 }
 
 /* ---------- CATÁLOGO ---------- */
@@ -101,7 +104,7 @@ function vCarrinho() {
   $('#app').innerHTML = `<h1>Carrinho</h1><div class="card"><table>${S.cart.map((i, k) => `<tr><td>${descItem(i)}</td><td class="right">${brl(precoItem(i))}</td><td><button class="sm sec" data-del="${k}">✕</button></td></tr>`).join('')}
     <tr><td><b>Total</b></td><td class="right tot">${brl(tot)}</td><td></td></tr></table></div>
     <div class="card"><h2>Entrega</h2>
-      <label>Cidade de entrega</label><select id="cid">${DATA.lojas.map(x => `<option value="${x.id}" ${x.id === S.loja ? 'selected' : ''}>${x.cidade}/${x.uf}</option>`).join('')}</select>
+      <label>Cidade de entrega</label><select id="cid">${S.lojas.map(x => `<option value="${x.id}" ${x.id === S.loja ? 'selected' : ''}>${x.cidade}/${x.uf}</option>`).join('')}</select>
       <p>Previsão estimada: <b id="prev"></b> <span class="muted">(10 dias de produção + frete)</span></p>
       <label>Observação</label><textarea id="obs" placeholder="Ex.: entregar pela manhã, contato do recebedor..."></textarea></div>
     <div class="card"><h2>Resumo</h2><p>${S.cart.length} item(ns) · Loja ${esc(l.nome)} · CNPJ ${l.cnpj}</p><p class="tot">${brl(tot)}</p>
@@ -161,8 +164,11 @@ function vPedidos() {
      <p>Pagamento: ${badge(p.pagamento)} ${p.metodo ? `<span class="muted">(${p.metodo})</span>` : ''} &nbsp; Produção: ${badge(p.producao)}</p>
      <div class="steps">${DATA.statusProducao.map((_, j) => `<i class="${j <= k ? 'on' : ''}"></i>`).join('')}</div>
      <small class="muted">Previsão de entrega: ${dt(previsao(p.cidadeEntrega || p.loja, p.data))}</small>
-     ${p.pagamento !== 'Pago' ? `<p><a class="btn" href="#/pagar/${p.num}">Pagar agora</a></p>` : ''}</div>`;
+     <div class="row" style="margin-top:.6rem">${p.pagamento !== 'Pago' ? `<a class="btn" href="#/pagar/${p.num}">Pagar agora</a>` : ''}<button class="sec" data-rep="${p.num}">Repetir pedido</button></div></div>`;
   }).join('') || '<p class="muted">Nenhum pedido ainda.</p>');
+  document.querySelectorAll('[data-rep]').forEach(b => b.onclick = () => {
+    S.cart.push(...JSON.parse(JSON.stringify(S.pedidos.find(x => x.num === +b.dataset.rep).itens))); save(); location.hash = '#/carrinho';
+  });
 }
 
 /* ---------- FINANCEIRO ---------- */
@@ -203,9 +209,9 @@ function vGarantia() {
 
 /* ---------- ADMIN: PEDIDOS ---------- */
 function vAdmin() {
-  const cidades = [...new Set(DATA.lojas.map(l => l.cidade))];
+  const cidades = [...new Set(S.lojas.map(l => l.cidade))];
   $('#app').innerHTML = `<h1>Pedidos — todas as lojas</h1>
-   <div class="card row"><select id="fl"><option value="">Todas as lojas</option>${DATA.lojas.map(l => `<option value="${l.id}">${l.nome}</option>`).join('')}</select>
+   <div class="card row"><select id="fl"><option value="">Todas as lojas</option>${S.lojas.map(l => `<option value="${l.id}">${l.nome}</option>`).join('')}</select>
    <select id="fc"><option value="">Todas as cidades</option>${cidades.map(c => `<option>${c}</option>`).join('')}</select>
    <select id="fs"><option value="">Todos os status</option><optgroup label="Pagamento">${DATA.statusPagamento.map(s => `<option>${s}</option>`).join('')}</optgroup><optgroup label="Produção">${DATA.statusProducao.map(s => `<option>${s}</option>`).join('')}</optgroup></select>
    <button id="csv" class="sec">Exportar CSV</button></div><div class="card tablewrap" id="tb"></div>
@@ -218,7 +224,8 @@ function vAdmin() {
       <td><small>${p.itens.map(descItem).join('<br>')}</small>${p.obs ? `<br><small class="muted">Obs: ${esc(p.obs)}</small>` : ''}</td>
       <td>${brl(totalPedido(p))}</td>
       <td>${badge(p.pagamento)}<br><small class="muted">${p.metodo || '—'}</small>${p.pagamento !== 'Pago' ? `<br><button class="sm ok" data-conf="${p.num}">Conferir/baixar</button>` : ''}</td>
-      <td><select data-prod="${p.num}">${DATA.statusProducao.map(s => `<option ${s === p.producao ? 'selected' : ''}>${s}</option>`).join('')}</select></td></tr>`).join('')}</table>`;
+      <td><select data-prod="${p.num}">${DATA.statusProducao.map(s => `<option ${s === p.producao ? 'selected' : ''}>${s}</option>`).join('')}</select>
+        <br><button class="sm sec" data-ex="${p.num}" style="margin-top:.3rem">Excluir</button></td></tr>`).join('')}</table>`;
     document.querySelectorAll('[data-prod]').forEach(s => s.onchange = () => {
       const p = S.pedidos.find(x => x.num === +s.dataset.prod); p.producao = s.value; save(); toast(`#${p.num}: ${s.value}`);
       // NF-e: ao mudar para "Pronto"/"Em transporte", o servidor emitiria a NF-e via ERP ou API (ex.: Focus NFe, eNotas, NFE.io)
@@ -228,6 +235,10 @@ function vAdmin() {
     document.querySelectorAll('[data-conf]').forEach(b => b.onclick = () => {
       // Em produção, a conferência viria do webhook do gateway / conciliação bancária, não de um clique.
       const p = S.pedidos.find(x => x.num === +b.dataset.conf); p.pagamento = 'Pago'; p.pagoEm = hoje(); p.metodo ||= 'Boleto'; save(); toast(`#${p.num} marcado como pago`); draw();
+    });
+    document.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => {
+      if (!confirm(`Excluir o pedido #${b.dataset.ex}?`)) return;
+      S.pedidos = S.pedidos.filter(x => x.num !== +b.dataset.ex); save(); toast('Pedido excluído'); draw();
     });
   };
   ['#fl', '#fc', '#fs'].forEach(s => $(s).onchange = draw); draw();
@@ -252,4 +263,59 @@ function vResumo() {
    <div class="card"><h2>Unidades por modelo</h2><table>${Object.entries(porModelo).sort((a, b) => b[1] - a[1]).map(([m, q]) => `<tr><td style="width:35%">${modelo(m).nome}</td><td><div class="bar" style="width:${q / max * 100}%"></div></td><td class="right" style="width:40px">${q}</td></tr>`).join('')}</table></div>`;
 }
 
-route();
+/* ---------- ADMIN: CADASTRO DE LOJAS ---------- */
+// BANCO DE DADOS: tabela "lojas" (POST/PUT /lojas). Senha nunca em texto puro: guardar hash (bcrypt) no servidor.
+function vLojas(editId) {
+  const e = S.lojas.find(l => l.id === editId) || {};
+  $('#app').innerHTML = `<h1>Lojas revendedoras</h1>
+   <form class="card" id="fl"><h2>${e.id ? 'Editar ' + esc(e.nome) : 'Cadastrar nova loja'}</h2>
+    <div class="row"><div><label>Nome da loja *</label><input name="nome" required value="${esc(e.nome)}"></div><div><label>CNPJ *</label><input name="cnpj" required placeholder="00.000.000/0001-00" value="${esc(e.cnpj)}"></div></div>
+    <div class="row"><div><label>Cidade *</label><input name="cidade" required value="${esc(e.cidade)}"></div><div><label>UF *</label><input name="uf" required maxlength="2" value="${esc(e.uf)}"></div><div><label>Prazo de frete (dias)</label><input name="prazoDias" type="number" min="1" value="${e.prazoDias || 10}"></div></div>
+    <div class="row"><div><label>Responsável</label><input name="contato" value="${esc(e.contato)}"></div><div><label>WhatsApp</label><input name="fone" value="${esc(e.fone)}"></div><div><label>E-mail</label><input name="email" type="email" value="${esc(e.email)}"></div></div>
+    <label>Senha de acesso ao portal ${e.id ? '(deixe em branco para manter)' : ''}</label><input name="senha" type="text" placeholder="padrão: 123456">
+    <div class="row" style="margin-top:1rem"><button>${e.id ? 'Salvar alterações' : 'Cadastrar loja'}</button>${e.id ? '<a class="btn sec" href="#/admin/lojas" id="cancel" style="background:var(--claro);color:var(--azul)">Cancelar</a>' : ''}</div></form>
+   <div class="card tablewrap"><table><tr><th>Loja</th><th>Cidade</th><th>Contato</th><th>Pedidos</th><th>Situação</th><th></th></tr>
+   ${S.lojas.map(l => `<tr><td><b>${esc(l.nome)}</b><br><small class="muted">${esc(l.cnpj)} · ${l.id}</small></td><td>${esc(l.cidade)}/${esc(l.uf)}<br><small class="muted">frete ${l.prazoDias} dias</small></td>
+     <td>${esc(l.contato || '—')}<br><small class="muted">${esc(l.fone || '')}</small></td><td>${S.pedidos.filter(p => p.loja === l.id).length}</td>
+     <td>${l.ativa === false ? '<span class="badge b-Recusado">Inativa</span>' : '<span class="badge b-Pago">Ativa</span>'}</td>
+     <td><button class="sm sec" data-ed="${l.id}">Editar</button> <button class="sm sec" data-at="${l.id}">${l.ativa === false ? 'Ativar' : 'Desativar'}</button></td></tr>`).join('')}</table></div>`;
+  $('#fl').onsubmit = ev => {
+    ev.preventDefault(); const f = Object.fromEntries(new FormData(ev.target));
+    f.uf = f.uf.toUpperCase(); f.prazoDias = +f.prazoDias || 10; if (!f.senha) delete f.senha;
+    if (S.lojas.some(l => l.cnpj === f.cnpj && l.id !== e.id)) return toast('Já existe loja com esse CNPJ');
+    if (e.id) Object.assign(e, f); else S.lojas.push({ id: 'L' + String(S.lojas.length + 1).padStart(2, '0') + Date.now().toString().slice(-3), ativa: true, ...f });
+    save(); toast(e.id ? 'Loja atualizada' : 'Loja cadastrada'); location.hash = '#/admin/lojas'; vLojas();
+  };
+  document.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => { vLojas(b.dataset.ed); window.scrollTo(0, 0); });
+  document.querySelectorAll('[data-at]').forEach(b => b.onclick = () => { const l = loja(b.dataset.at); l.ativa = l.ativa === false; save(); vLojas(); });
+}
+
+/* ---------- ADMIN: LANÇAR PEDIDO (ex.: recebido por telefone/WhatsApp) ---------- */
+function vNovoPedido() {
+  const itens = [];
+  $('#app').innerHTML = `<h1>Lançar pedido para uma loja</h1><div class="card">
+    <label>Loja</label><select id="nl">${S.lojas.filter(l => l.ativa !== false).map(l => `<option value="${l.id}">${esc(l.nome)} — ${esc(l.cidade)}</option>`).join('')}</select>
+    <div class="row"><div><label>Modelo</label><select id="nm">${DATA.modelos.map(m => `<option value="${m.id}">${m.nome} — ${brl(m.preco)}</option>`).join('')}</select></div>
+    <div><label>Cor</label><select id="nc">${DATA.cores.map(c => `<option value="${c.id}">${c.nome}</option>`).join('')}</select></div>
+    <div style="max-width:90px"><label>Qtd</label><input id="nq" type="number" min="1" value="1"></div></div>
+    <label><input type="checkbox" id="np" style="width:auto"> Com pastilha</label>
+    <button class="sec" id="nadd" style="margin-top:.5rem">+ Adicionar item</button>
+    <div id="nlist" style="margin-top:1rem"></div>
+    <div class="row"><div><label>Pagamento</label><select id="npg">${DATA.statusPagamento.map(s => `<option>${s}</option>`).join('')}</select></div><div><label>Método</label><select id="nmt"><option>Boleto</option><option>Pix</option><option>Cartão</option></select></div></div>
+    <label>Observação</label><textarea id="nobs"></textarea>
+    <button id="nsave" style="width:100%;margin-top:1rem">Salvar pedido</button></div>`;
+  const draw = () => $('#nlist').innerHTML = itens.length ? `<table>${itens.map((i, k) => `<tr><td>${descItem(i)}</td><td class="right">${brl(precoItem(i))}</td><td><button class="sm sec" data-rm="${k}">✕</button></td></tr>`).join('')}<tr><td><b>Total</b></td><td class="right tot">${brl(itens.reduce((s, i) => s + precoItem(i), 0))}</td><td></td></tr></table>` : '<p class="muted">Nenhum item adicionado.</p>';
+  $('#nlist').onclick = ev => { if (ev.target.dataset.rm) { itens.splice(+ev.target.dataset.rm, 1); draw(); } };
+  $('#nadd').onclick = () => { itens.push({ modelo: $('#nm').value, cor: $('#nc').value, pastilha: $('#np').checked, qtd: Math.max(1, +$('#nq').value || 1) }); draw(); };
+  $('#nsave').onclick = () => {
+    if (!itens.length) return toast('Adicione ao menos um item');
+    const pg = $('#npg').value;
+    S.pedidos.push({ num: S.nextNum++, loja: $('#nl').value, data: hoje(), itens, pagamento: pg, metodo: $('#nmt').value, pagoEm: pg === 'Pago' ? hoje() : undefined, producao: 'Recebido', obs: $('#nobs').value });
+    save(); toast('Pedido lançado'); location.hash = '#/admin';
+  };
+  draw();
+}
+
+// Mostra o erro na tela em vez de deixar a página em branco.
+window.addEventListener('error', e => { $('#app').innerHTML = `<div class="card"><h2>Ops, algo deu errado</h2><p class="muted">${esc(e.message)}</p><button onclick="localStorage.removeItem(KEY);location.hash='';location.reload()">Limpar dados e recarregar</button></div>`; });
+try { route(); } catch (err) { dispatchEvent(new ErrorEvent('error', { message: err.message })); }
