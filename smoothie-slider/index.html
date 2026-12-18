@@ -195,6 +195,8 @@
 <footer id="contato">
   <span>© 2026 Névoa Perfumaria</span>
   <span>Belém · PA · contato@exemplo.com</span>
+  <small style="flex-basis:100%;opacity:.75">Modelos 3D (CC BY 4.0, via Sketchfab):
+    “J'adore Dior” por newmag2207 · “D&amp;G K Fragrance” por gorzi · “Tom Ford Oud Wood” por nafaysaleem12 · “Viktor &amp; Rolf Spicebomb Extreme” por oddphi5h. Otimizados para web.</small>
 </footer>
 
 <script>
@@ -312,6 +314,8 @@ render();
 /* Frasco 3D: se falhar (sem WebGL, arquivo aberto sem servidor), o frasco SVG continua visível. */
 import * as THREE from "three";
 import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
+import { GLTFLoader } from "./vendor/GLTFLoader.js";
+import { MeshoptDecoder } from "./vendor/meshopt_decoder.module.js";
 
 const root = document.getElementById("familias");
 const canvas = document.getElementById("bottle3d");
@@ -379,12 +383,42 @@ function resize() {
 }
 new ResizeObserver(resize).observe(canvas); resize();
 
+// modelos .glb por família (o frasco em código fica até o modelo carregar)
+const files = { FLORAL:"floral", "CÍTRICO":"citrico", AMADEIRADO:"amadeirado", ORIENTAL:"oriental" };
+const models = {}; let shown = null;
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+function fit(obj) {
+  const box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  const s = Math.min(4.4 / size.y, 2.9 / size.x);
+  obj.scale.setScalar(s); obj.position.set(-c.x * s, -c.y * s + .8, -c.z * s);   // +.8 compensa o deslocamento do grupo
+  const g = new THREE.Group(); g.add(obj); return g;
+}
+function show(key) {
+  const m = models[key];
+  if (!m) { [liquid, glass, neck, cap, label].forEach(o => o.visible = true); if (shown) shown.visible = false; shown = null; return; }
+  [liquid, glass, neck, cap, label].forEach(o => o.visible = false);
+  if (shown) shown.visible = false; m.visible = true; shown = m;
+}
+Object.entries(files).forEach(([key, file]) => {
+  loader.load(`./models/${file}.glb`, gltf => {
+    const drop = [];
+    gltf.scene.traverse(o => {
+      if (o.name.startsWith("Base")) drop.push(o);                            // pedestal do Spicebomb
+      if (file === "amadeirado" && o.material?.name === "Material.001")      // modelo veio sem cor: vidro fumê
+        o.material = new THREE.MeshPhysicalMaterial({ color:0x5a3d2b, roughness:.15, clearcoat:1, transparent:true, opacity:.92 });
+    });
+    drop.forEach(o => o.removeFromParent());
+    const g = fit(gltf.scene); g.visible = false; bottle.add(g); models[key] = g;
+    if (window.currentFlavor.label === key && !pendingLabel) show(key);
+  }, undefined, err => console.warn("modelo não carregou:", file, err));
+});
+
 // troca de família
 const target = new THREE.Color(), from = new THREE.Color();
 let spinFrom = 0, spinTo = 0, t0 = 0, dur = 900, colorT = 1, pendingLabel = null;
 function apply(f, instant) {
   from.copy(liquidMat.color); target.set(f.liquid); colorT = instant ? 1 : 0; t0 = performance.now();
-  if (instant) { liquidMat.color.copy(target); drawLabel(f.label); return; }
+  if (instant) { liquidMat.color.copy(target); drawLabel(f.label); show(f.label); return; }
   pendingLabel = f.label;
   if (!reduce.matches) { spinFrom = bottle.rotation.y; spinTo = Math.round(spinFrom / (Math.PI*2)) * Math.PI*2 + (f.dir < 0 ? -1 : 1) * Math.PI*2; }
 }
@@ -400,7 +434,7 @@ function frame(now) {
   if (!visible || document.hidden) return;
   const p = Math.min(1, (now - t0) / (reduce.matches ? 400 : dur)), k = ease(p);
   if (colorT < 1) { liquidMat.color.copy(from).lerp(target, k); colorT = p; }
-  if (pendingLabel && p > .5) { drawLabel(pendingLabel); pendingLabel = null; } // troca o rótulo de costas para a câmera
+  if (pendingLabel && p > .5) { drawLabel(pendingLabel); show(pendingLabel); pendingLabel = null; } // troca o rótulo de costas para a câmera
   if (reduce.matches) bottle.rotation.set(0, 0, 0);
   else {
     const idle = Math.sin(now / 1800) * .18;
