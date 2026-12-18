@@ -45,6 +45,11 @@
             filter: drop-shadow(0 30px 30px rgba(0,0,0,.18)); }
   .bottle .liquid { fill:var(--liquid); transition: fill var(--dur) var(--ease); }
   .bottle { height:min(56svh, 520px); }
+  #bottle3d { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); height:min(74svh, 700px); aspect-ratio:3/4;
+              z-index:4; pointer-events:none; opacity:0; transition:opacity .6s ease; }
+  .has-3d #bottle3d { opacity:1; }
+  .has-3d .bottle { opacity:0; }
+  .bottle { transition:opacity .6s ease; }
   .bottle .label-name { transition: opacity calc(var(--dur) / 2) ease; }
 
   .controls { position:absolute; right:clamp(20px,4vw,48px); bottom:clamp(20px,5vh,56px); z-index:8; display:flex; align-items:center; gap:12px; }
@@ -66,6 +71,7 @@
     .dots { bottom:32px; }
     .count { display:none; }
     .bottle { height:54svh; top:47%; }
+    #bottle3d { height:62svh; top:45%; }
     .fruit-front.f3 { bottom:30%; }
   }
 
@@ -166,6 +172,8 @@
     <text x="100" y="228" text-anchor="middle" font-size="7.5" fill="#555">eau de parfum · 100 ml</text>
   </svg>
 
+  <canvas id="bottle3d" aria-hidden="true"></canvas>
+
   <div class="controls">
     <button type="button" id="prev" aria-label="Família anterior">←</button>
     <span class="count" aria-hidden="true"><span id="cur">01</span> / <span id="tot">04</span></span>
@@ -255,6 +263,8 @@ function render(dir = 0) {
   [...dots.children].forEach((d, i) => d.setAttribute("aria-current", i === cur));
   document.getElementById("cur").textContent = String(cur+1).padStart(2,"0");
   document.getElementById("live").textContent = `${f.title}, família ${cur+1} de ${n}`;
+  window.currentFlavor = { ...f, dir };
+  root.dispatchEvent(new CustomEvent("flavorchange", { detail: window.currentFlavor }));
 }
 function go(i, dir) { if (dir === undefined) dir = Math.sign(offset(i, cur)) || 1; cur = (i + n) % n; render(dir); }
 const next = () => go(cur + 1, 1), prev = () => go(cur - 1, -1);
@@ -295,6 +305,112 @@ document.getElementById("grid").innerHTML = catalog.map(p => `
   </li>`).join("");
 
 render();
+</script>
+
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+<script type="module">
+/* Frasco 3D: se falhar (sem WebGL, arquivo aberto sem servidor), o frasco SVG continua visível. */
+import * as THREE from "three";
+import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
+
+const root = document.getElementById("familias");
+const canvas = document.getElementById("bottle3d");
+const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:true }); }
+catch (e) { throw e; } // sem WebGL: fica o SVG
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+const camera = new THREE.PerspectiveCamera(28, 3/4, 0.1, 50);
+camera.position.set(0, 0, 12);
+const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(3, 4, 5); scene.add(key);
+scene.add(new THREE.AmbientLight(0xffffff, .35));
+
+function rounded(w, h, r) {
+  const s = new THREE.Shape(), x = -w/2, y = -h/2;
+  s.moveTo(x+r, y); s.lineTo(x+w-r, y); s.quadraticCurveTo(x+w, y, x+w, y+r);
+  s.lineTo(x+w, y+h-r); s.quadraticCurveTo(x+w, y+h, x+w-r, y+h);
+  s.lineTo(x+r, y+h); s.quadraticCurveTo(x, y+h, x, y+h-r);
+  s.lineTo(x, y+r); s.quadraticCurveTo(x, y, x+r, y); return s;
+}
+function slab(w, h, d, r, bevel) {
+  const g = new THREE.ExtrudeGeometry(rounded(w, h, r), { depth:d, bevelEnabled:true, bevelSize:bevel, bevelThickness:bevel, bevelSegments:6, curveSegments:16 });
+  g.translate(0, 0, -d/2); return g;
+}
+
+const bottle = new THREE.Group(); scene.add(bottle);
+const glass = new THREE.Mesh(slab(2.6, 3.1, 1.2, .45, .12), new THREE.MeshPhysicalMaterial({
+  color:0xffffff, roughness:.04, metalness:0, transparent:true, opacity:.12, clearcoat:1, clearcoatRoughness:.05, envMapIntensity:1.4, depthWrite:false }));
+glass.renderOrder = 2;
+const liquidMat = new THREE.MeshPhysicalMaterial({ color:0xffd25c, roughness:.2, clearcoat:.6, envMapIntensity:.5 });
+const liquid = new THREE.Mesh(slab(2.34, 2.45, .98, .36, .05), liquidMat);
+liquid.position.y = -.27; liquid.renderOrder = 1;
+const neck = new THREE.Mesh(new THREE.CylinderGeometry(.34, .38, .5, 40), new THREE.MeshStandardMaterial({ color:0xc9a24b, metalness:1, roughness:.25 }));
+neck.position.y = 1.85;
+const cap = new THREE.Mesh(slab(1.3, 1.1, 1.0, .14, .06), new THREE.MeshPhysicalMaterial({ color:0x161616, roughness:.25, clearcoat:1 }));
+cap.position.y = 2.6;
+
+// rótulo com textura de canvas
+const lc = document.createElement("canvas"); lc.width = 512; lc.height = 320;
+const ctx = lc.getContext("2d");
+const labelTex = new THREE.CanvasTexture(lc); labelTex.colorSpace = THREE.SRGBColorSpace; labelTex.anisotropy = 4;
+function drawLabel(name) {
+  ctx.fillStyle = "#fffaf2"; ctx.fillRect(0, 0, 512, 320);
+  ctx.fillStyle = "#1d1d1d"; ctx.textAlign = "center";
+  ctx.font = "800 44px Helvetica, Arial, sans-serif"; ctx.letterSpacing = "14px"; ctx.fillText("NÉVOA", 263, 120);
+  ctx.letterSpacing = "3px"; ctx.font = "900 50px Helvetica, Arial, sans-serif"; ctx.fillText(name, 256, 200);
+  ctx.letterSpacing = "0px"; ctx.fillStyle = "#555"; ctx.font = "28px Helvetica, Arial, sans-serif"; ctx.fillText("eau de parfum · 100 ml", 256, 262);
+  labelTex.needsUpdate = true;
+}
+const label = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.06), new THREE.MeshStandardMaterial({ map:labelTex, roughness:.6 }));
+label.position.set(0, -.2, .73); label.renderOrder = 3;
+bottle.add(liquid, glass, neck, cap, label);
+bottle.position.y = -.8;
+
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(canvas); resize();
+
+// troca de família
+const target = new THREE.Color(), from = new THREE.Color();
+let spinFrom = 0, spinTo = 0, t0 = 0, dur = 900, colorT = 1, pendingLabel = null;
+function apply(f, instant) {
+  from.copy(liquidMat.color); target.set(f.liquid); colorT = instant ? 1 : 0; t0 = performance.now();
+  if (instant) { liquidMat.color.copy(target); drawLabel(f.label); return; }
+  pendingLabel = f.label;
+  if (!reduce.matches) { spinFrom = bottle.rotation.y; spinTo = Math.round(spinFrom / (Math.PI*2)) * Math.PI*2 + (f.dir < 0 ? -1 : 1) * Math.PI*2; }
+}
+root.addEventListener("flavorchange", e => apply(e.detail, false));
+apply(window.currentFlavor, true);
+spinFrom = spinTo = 0;
+
+const ease = x => x < .5 ? 4*x*x*x : 1 - Math.pow(-2*x + 2, 3)/2;
+let visible = true;
+new IntersectionObserver(([en]) => visible = en.isIntersecting).observe(root);
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (!visible || document.hidden) return;
+  const p = Math.min(1, (now - t0) / (reduce.matches ? 400 : dur)), k = ease(p);
+  if (colorT < 1) { liquidMat.color.copy(from).lerp(target, k); colorT = p; }
+  if (pendingLabel && p > .5) { drawLabel(pendingLabel); pendingLabel = null; } // troca o rótulo de costas para a câmera
+  if (reduce.matches) bottle.rotation.set(0, 0, 0);
+  else {
+    const idle = Math.sin(now / 1800) * .18;
+    bottle.rotation.y = spinFrom + (spinTo - spinFrom) * k + idle;
+    bottle.position.y = -.8 + Math.sin(now / 1400) * .05;
+  }
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(frame);
+document.body.classList.add("has-3d");
 </script>
 </body>
 </html>
